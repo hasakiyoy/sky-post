@@ -1,0 +1,232 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>云朵快递社 · SKY POST</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}body{margin:0;background:#163854;color:#183951;font: bold 16px system-ui,"PingFang SC",sans-serif;display:grid;place-items:center;height:100dvh;overflow:hidden;user-select:none}main{position:relative;width:min(100vw,177.77dvh);aspect-ratio:16/9;container-type:inline-size;overflow:hidden;background:#9fe4ff}canvas,#ui,#pad{position:absolute;inset:0;width:100%;height:100%}#ui{pointer-events:none;font-size:1.85cqw}button,input,.box{pointer-events:auto;font:inherit;color:inherit;border:0;background:#fffbed;border-radius:1.6cqw;padding:1.1cqw 2cqw;box-shadow:0 .45cqw #24466033;cursor:pointer}button{font-weight:900;transition:.13s}button:hover{transform:translateY(-.22cqw);filter:brightness(1.04)}button:active{transform:translateY(.24cqw)}.red{color:white;background:#f45b40;box-shadow:0 .5cqw #b63e33}.home{position:absolute;top:16%;left:9%;width:40%;text-align:center}.badge{letter-spacing:.48cqw;font-size:1.55cqw;color:white;background:#204566;display:inline-block;border-radius:10cqw;padding:.65cqw 2cqw;transform:rotate(-4deg)}h1{font-size:7.35cqw;letter-spacing:-.31cqw;line-height:1.3;transform:rotate(-4deg);margin:0 0 3cqw;color:#ff603e;-webkit-text-stroke:1.05cqw #fffae4;paint-order:stroke fill;text-shadow:0 .9cqw #274762;font-weight:1000}h1 span{color:#126787}.home button{width:47%;margin:.65cqw .4cqw}.home .red{font-size:2.4cqw;width:97%}.shade{position:absolute;inset:0;display:grid;place-items:center;background:#13294065;backdrop-filter:blur(5px)}.box{width:60%;text-align:center;padding:2.6cqw;cursor:auto;max-height:96%;overflow:auto}.box button,input{background:#e2f0ed;margin:.55cqw}.box .red{background:#f45b40}h2{margin:0 0 1.3cqw;font-size:3.1cqw}p,small{font-size:1.55cqw;line-height:1.6}input{width:40%;user-select:text}#tiles{display:grid;grid-template-columns:repeat(3,1fr)}#tiles button{font-size:1.6cqw;padding:.75cqw}small{display:block;color:#247778}.top{position:absolute;right:2.3%;top:4%}.top button{padding:.7cqw 1.35cqw;margin-left:.7cqw}.foot{position:absolute;bottom:3%;width:100%;text-align:center;font-size:1.45cqw;color:white;text-shadow:0 1px 4px #163854}.rows{max-height:19cqw;overflow:auto}.rows div{display:flex;justify-content:space-between;border-bottom:1px solid #d9e3df;padding:.75cqw 2cqw}#pad{display:none;pointer-events:none;touch-action:none}#pad b{position:absolute;bottom:4%;width:8.5cqw;height:8.5cqw;border-radius:50%;background:#18395188;color:white;display:grid;place-items:center;font-size:3.6cqw;pointer-events:auto;touch-action:none}#toast{position:absolute;bottom:15%;background:#183951ed;color:white;font-size:1.65cqw;padding:1cqw 2cqw;left:50%;transform:translateX(-50%);border-radius:3cqw;pointer-events:none}#toast:empty{display:none}aside{display:none}@media(pointer:coarse){main.play #pad{display:block}}@media(orientation:portrait){aside{display:block;position:absolute;bottom:12%;color:white}}
+</style>
+<main><canvas width="1920" height="1080"></canvas><div id="pad"><b style="left:3%" data-k="a">◀</b><b style="left:13%" data-k="d">▶</b><b style="right:13%" data-k="x">⚡</b><b style="right:3%;background:#f4563add" data-k="w">↑</b></div><div id="ui"></div><div id="toast"></div></main><aside>横过手机，体验全屏冒险</aside>
+<script>
+const $=s=>document.querySelector(s),ui=$('#ui'),g=$('canvas').getContext('2d'),main=$('main'),sin=Math.sin,cos=Math.cos,pi=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+g.scale(2,2)
+const names='风铃草坡 蜂蜜跳台 风车小镇 杏桃海湾 汽水浮岛 落日码头 薄荷雪原 冰湖滑道 极光山口 星灯长街 月光列车 银河邮局'.split(' '),colors=[['#68cff9','#fff9d7','#77cdc5','#399f9a','#9bdf5c','#b97849'],['#fc9086','#ffe6a5','#efa478','#bf6672','#ffcf57','#ac5950'],['#69b3ed','#f3ffff','#92c9e2','#5987b9','#e8fffe','#5794be'],['#28275d','#ca96cd','#705ea0','#483b82','#dca3f9','#615996']]
+let k=0,state='',clock=0,cam=0,level=0,pal=colors[0],P,tiles,loot,bugs,bits=[],end,keys={},audio,mute=false,room=null,local=[],nick='栗子'+Math.floor(Math.random()*900+100),timer,sel=0,web=location.protocol.startsWith('http')&&!location.hostname.endsWith('.github.io')
+try{local=JSON.parse(localStorage.skyPostScores||'[]');nick=localStorage.skyPostNick||nick}catch{}
+function sound(f=600,d=.1){if(mute||!audio)return;let o=audio.createOscillator(),v=audio.createGain();o.type='triangle';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*1.45,audio.currentTime+d);v.gain.value=.12;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(v).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
+function unlock(){if(!audio&&window.AudioContext)audio=new AudioContext();audio?.resume()}
+document.onpointerdown=unlock
+function toast(s){$('#toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2300)}
+function rect(x,y,w,h,c,r=0){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function oval(x,y,w,h,c,a=0){g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,a,0,pi*2);g.fill()}
+function poly(c,...v){g.fillStyle=c;g.beginPath();for(let i=0;i<v.length;i+=2)g.lineTo(v[i],v[i+1]);g.fill()}
+function label(s,x,y,z=16,c='#173654',a='center'){g.fillStyle=c;g.font='900 '+z+'px system-ui';g.textAlign=a;g.fillText(s,x,y)}
+function star(x,y,r,c){let v=[];for(let i=0;i<10;i++){let a=i*pi/5,b=i%2?r*.5:r;v.push(x+b*sin(a),y-b*cos(a))}poly(c,...v)}
+function cloud(x,y,s){g.save();g.translate(x,y);g.scale(s,s);for(let [a,b,r] of [[-41,0,23],[0,-14,36],[36,-5,27],[57,4,18]])oval(a,b,r,r,'#fffdf1');rect(-44,0,104,22,'#fffdf1',10);g.restore()}
+function bg(){
+let [a,b,c,d]=pal,h=g.createLinearGradient(0,0,0,460);h.addColorStop(0,a);h.addColorStop(1,b);g.fillStyle=h;g.fillRect(0,0,960,540)
+oval(810,108,83,83,'#fff6bb40');oval(810,108,62,62,'#fff7c8')
+if(level===3)for(let i=0;i<65;i++)star(i*217%965,i*79%300,2+sin(i+clock),'white')
+g.globalAlpha=level===3?.25:.76
+for(let i=0;i<8;i++)cloud(((i*301+2300-cam*.12-clock*7)%1200+1200)%1200-120,65+i*137%215,.48+i%4*.22)
+g.globalAlpha=1
+for(let j=0;j<2;j++)for(let i=-2;i<8;i++){
+let x=i*195-cam*(.19+j*.16)%195,y=445+j*54+sin((i+Math.floor(cam*(.19+j*.16)/195))*31.7)*56
+oval(x,y+71,161,220,j?d:c)
+for(let n=0;n<3;n++)oval(x-42+n*19,y-104-n%2*12,5,13,'#ffffff30',.26)
+}
+for(let i=0;i<3;i++){let x=i*550+140-cam*.43%550,y=355+40*sin(i*7);poly('#ffebbe',x-12,y,x+12,y,x+24,y+130,x-24,y+130);poly('#c75a4b',x-22,y,x,y-40,x+22,y);rect(x-5,y+30,10,18,'#416882',5);g.save();g.translate(x,y);g.rotate(clock*.45);for(let n=0;n<4;n++){g.rotate(pi/2);rect(0,-2,69,4,'#91534a');poly('#fff9e4',19,0,69,0,69,16,19,8)}oval(0,0,7,7,'#ae5940');g.restore()}
+g.globalAlpha=.8;for(let i=0;i<11;i++)cloud(i*125-130-cam*.55%125,518+sin(i)*15,1.55);g.globalAlpha=1
+}
+function bear(x,y,s,f=1,run=0,id=0){
+let dark='#532f37',fur=['#e87136','#8670ce','#269b9c','#dc627e'][id],cream='#fff2ce',ink='#223b51'
+g.save();g.translate(x,y);g.scale(s*f,s)
+g.save();g.translate(-9,-13);g.rotate(.24*sin(clock*6)+.4);oval(-11,0,15,6,dark);oval(-12,0,13,5,fur);for(let i of [-19,-11])oval(i,0,2.3,5,cream);g.restore()
+for(let i of [-1,1])oval(i*6,-3+i*run*2,5,3.5,dark)
+rect(-15,-20,11,15,'#974835',3);oval(0,-11,11,9,ink);oval(3,-11,6,6,'#48aabe')
+poly('#ee4436',-6,-19,-28,-22+sin(clock*7)*3,-24,-17,-29,-13,-6,-14);rect(-10,-20,22,6,'#fb5338',3)
+for(let i of [-1,1]){oval(i*11,-12-i*run*4,4,5,dark);oval(i*12,-36,6,7,dark);oval(i*12,-36,4,5,cream)}
+oval(0,-27,17,13,dark);oval(0,-27,16,12,fur)
+for(let i of [-1,1]){oval(i*10,-24,6,5,cream);oval(2+i*7,-26,4,5,'#a43f2d',i*.4);oval(2+i*7,-26,2.1,2.8,ink);oval(2+i*7,-27,.8,.8,'white');oval(i*12,-23,2,1,'#ff9677')}
+oval(2,-22,6,4,cream);oval(2,-24,2,1.4,dark);oval(2,-21,1.4,1,'#b74633')
+rect(-16,-37,32,5,'#843e32',2)
+for(let i of [-1,1]){oval(1+i*7,-36,7,5.4,ink);oval(1+i*7,-36,5.6,4,'#ffca62');oval(1+i*7,-36,4.6,3,'#54b9cf');oval(i*7,-37,2,.9,'white',-.5)}
+g.restore()}
+function land(x,y,w,h,t){
+let c=t==='ice'?'#a8efff':t==='move'?'#ffc85e':pal[4]
+rect(x,y,w,h,pal[5],12);rect(x,y+9,w,12,'#44264340',6)
+for(let i=14;i<w-8;i+=28)for(let j=32;j<h-6;j+=26)poly('#ffffff24',x+i,y+j-6,x+i+8,y+j,x+i,y+j+6,x+i-8,y+j)
+rect(x,y,w,16,c,8);rect(x+4,y,w-8,5,'#ffffff73',3)
+for(let i=13;i<w-10;i+=26)oval(x+i,y+11,11,8,c)
+if(t==='move')label('◀   ▶',x+w/2,y+17,14)
+if(t==='spring'){rect(x+w/2-22,y-10,44,12,'#f24d51',5);label('↑',x+w/2,y-14,20,'white')}
+}
+function mail(x,y,s){g.save();g.translate(x,y);g.rotate(-.2);g.scale(s,s);rect(-14,-10,28,20,'#f89031',3);rect(-12,-8,24,16,'#fff7cb',2);poly('#fa9a43',-13,-8,0,4,13,-8);poly('#fffefa',-12,-8,0,1,12,-8);oval(0,2,3,3,'#f14c39');g.restore()}
+function cover(){bg();land(510,420,372,170);for(let i=0;i<9;i++){let x=525+i*42;oval(x,416,12,5,'#5eac51');oval(x,408,6,6,i%2?'#ff987e':'white');oval(x,408,3,3,'gold')}
+oval(693,420,92,10,'#275d5a44');bear(692,406+sin(clock*3)*7,5.45,1,1);mail(825,245+sin(clock*2)*10,2.7)
+for(let i=0;i<5;i++)star(565+i*49,179-sin(i*.78)*63+sin(clock*3+i)*6,14,'#ffaf26')
+cloud(474,512,1.25);cloud(910,475,1.6)}
+const layouts=['000101001020','010201302010','020103120301','1031023100201','0210230123102','1203102031203','01012030120201','02120312031021','10230123012301','021031203102301','012310321032103','013201230132013']
+function build(){
+level=Math.floor(k/3);pal=colors[level];cam=0;keys={};tiles=[];loot=[];bugs=[];bits=[]
+P={x:90,y:390,v:0,u:0,f:1,air:1,grace:.12,dash:0,cool:0,n:0,m:0,time:0,save:0,rest:0,miss:{},mag:0,safe:0,shield:false,fall:0}
+let seq=layouts[k];end=seq.length*360+180
+for(let i=0;i<=seq.length;i++){
+let x=i*360,y=390-Number(seq[i]||0)*37,last=i===seq.length,save=i===Math.floor(seq.length/2),w=last?360:280-(k%3)*14
+let t=(!i||save||last)?'':(i+k)%4===1?'spring':k>=2&&(i+k)%4===2?'move':level===2?'ice':''
+tiles.push({x,y,w,h:t==='move'?42:270,t,save,i})
+if(last)break
+for(let j=0;j<4;j++)loot.push({x:x+w-18+j*39,y:y-48-63*sin(j*1.04)})
+if(i%3===0||i%3===2){
+tiles.push({x:x+96,y:y-117,w:118,h:31,t:'ledge'})
+if(i%3===0)tiles.push({x:x+29,y:y-105,w:35,h:35,t:'box'})
+for(let j=0;j<3;j++)loot.push({x:x+117+j*36,y:y-151})
+}
+if(i===1||i===7)loot.push({x:x+80,y:y-79,power:true})
+if(level===1&&i%2)loot.push({x:x+280,y:y-122,ring:true})
+if([2,5,seq.length-2].includes(i))loot.push({x:x+164,y:y-199,m:true})
+if(i>0&&!save&&t!=='move'&&t!=='spring'&&(i+k)%3!==0)bugs.push({x:x+145,b:x+145,y:y-15,fly:k>=3&&i%2,base:y-15})
+}
+}
+function burst(x,y,c='#ffcc38'){for(let j=0;j<10;j++)bits.push({x,y,u:Math.random()*260-130,v:-Math.random()*220,c,l:.5})}
+function hit(fall){
+if(!fall&&(P.safe>0||P.shield)){if(P.safe<=0){P.shield=false;P.safe=1.5;sound(160)}return}
+let j=P.rest
+P.miss[j]=(P.miss[j]||0)+1
+if(P.miss[j]===2){
+ tiles.push({x:j*360+230,y:399-37*Number(layouts[k][j]),w:142,h:25,t:'rescue'})
+ toast("救援云已就位，再试一次！")
+}
+P.x=P.rest*360+90;P.y=390-37*Number(layouts[k][P.rest])-48;P.v=P.u=P.dash=0;P.safe=1.5;P.fall++;sound(90,.28)
+}
+function step(dt){
+let p=P;p.time+=dt
+if(p.safe>0)p.safe-=dt
+p.mag-=dt;p.cool-=dt;p.dash-=dt;p.grace-=dt
+
+let d=+!!keys.d-+!!keys.a
+if(d)p.f=d
+if(keys.jump>0&&(p.grace>0||p.air)){if(p.grace<=0)p.air--;p.grace=0;p.v=-606;keys.jump=0;sound(420)}
+keys.jump-=dt
+if(keys.x&&p.cool<=0){p.dash=.14;p.cool=1.35;keys.x=false;sound(210)}
+if(p.dash>0){p.u=p.f*610;p.v=0}else{
+p.u+=(d*280-p.u)*Math.min(1,dt*(p.ice?4:18));p.v=Math.min(920,p.v+(level===3?1180:1540)*dt)}
+let old=p.y;p.x=clamp(p.x+p.u*dt,16,end+50);p.y+=p.v*dt;p.ice=false
+for(let b of tiles){
+if(b.t==='move')b.y=390-37*Number(layouts[k][b.i])+sin(p.time*2+b.i)*39
+if(p.x<b.x-10||p.x>b.x+b.w+10)continue
+if(b.t==='box'&&p.v<0&&old-38>=b.y+35&&p.y-38<=b.y+35){p.v=80;p.y=b.y+73;if(!b.used){b.used=true;p.shield=true;burst(b.x,b.y);toast('护盾到手！可抵挡一次碰撞');sound(890)}}
+if(p.v>=0&&old<=b.y+1.2&&p.y>=b.y){
+p.y=b.y;p.grace=.1;p.air=1;p.v=0;p.ice=b.t==='ice'
+if(b.t==='spring'&&Math.abs(p.x-b.x-b.w/2)<29){p.v=-850;p.grace=0;sound(330,.23)}
+if(b.i!==undefined&&b.i<layouts[k].length)p.rest=b.i
+if(b.t==='rescue'){p.v=-660;p.grace=0;sound(520)}
+if(b.save&&!p.save){p.save=b.i;sound(660);toast('已抵达半程邮站')}
+}}
+if(p.y>600)hit(true)
+for(let o of loot)if(!o.got&&Math.hypot(o.x-p.x,o.y-p.y+21)<(p.mag>0&&!o.m&&!o.ring&&!o.power?151:34)){o.got=true;if(o.power){p.mag=6;toast("星币磁铁 · 6 秒")}else if(o.ring){p.v=-535;p.air=1;burst(o.x,o.y,"white")}else if(o.m)p.m++;else p.n++;sound(o.m?1080:710+p.n%6*68);burst(o.x,o.y)}
+for(let b of bugs)if(!b.dead){
+b.x=b.b+sin(p.time*2+b.b)*61;b.y=b.base-(b.fly?77+sin(p.time*3)*40:0)
+if(Math.abs(b.x-p.x)<29&&Math.abs(p.y-20-b.y)<31){
+if(p.dash>0||p.v>0&&p.y<=b.y+10){b.dead=true;burst(b.x,b.y,'#ef96b4');p.n+=3;if(p.dash<=0)p.v=-430;p.air=1;sound(290)}
+else hit(false)}}
+bits=bits.filter(o=>{o.x+=o.u*dt;o.y+=o.v*dt;o.v+=550*dt;return (o.l-=dt)>0})
+cam=clamp(p.x-285,0,end-750)
+if(p.x>=end&&p.y<=400)finish()
+}
+function game(){
+bg();g.save();g.translate(-cam,0)
+for(let b of tiles){let {x,y,w,h,t}=b;if(x>cam+980||x+w<cam)continue
+if(t==='box'){rect(x,y,w,h,b.used?'#977562':'#ff9821',7);rect(x+3,y+3,29,26,b.used?'#af9380':'#ffce41',5);label(b.used?'·':'?',x+17,y+23,22,'white');continue}
+if(t==='rescue'){rect(x,y,w,h,'#e8fbff',13);label('☁  救援云',x+w/2,y+17,13);continue}
+land(x,y,w,h,t)
+if(b.save){rect(x+70,y-83,5,83,'#78463e');poly(P.save?'#48eb94':'#ff7151',x+75,y-82,x+132,y-63,x+75,y-48);mail(x+94,y-65,.7)}
+else if(!t){for(let j=0;j<3;j++){oval(x+28+j*19,y-3,11,6,'#549d5c');oval(x+28+j*19,y-9,5,5,j===1?'#ff9688':'#fff9c6')}}
+}
+rect(end-34,282,86,108,'#be3738',15);rect(end-42,275,102,23,'#ff6751',10);rect(end-22,310,62,13,'#592d39',6);mail(end+10,352,1.4);label('终点邮局',end+8,257,19,'#fff')
+for(let o of loot)if(!o.got&&Math.abs(o.x-cam-480)<525){let y=o.y+sin(clock*4+o.x)*4;if(o.power){oval(o.x,y,15,15,"#256588");label("U",o.x,y+7,20,"#ffe25e")}else if(o.ring){oval(o.x,y,22,22,"#fff8");g.strokeStyle="#19cadd";g.lineWidth=5;g.stroke();label("↑",o.x,y+6,22)}else if(o.m)mail(o.x,y,1.2);else{oval(o.x,y,10,11,'#ee8a24');oval(o.x,y-2,10,10,'#ffd443');star(o.x,y-2,7,'#fff9b3')}}
+for(let b of bugs)if(!b.dead){let {x,y}=b;if(b.fly)for(let i of [-1,1])oval(x+i*17,y-7,10,5,'white',i*sin(clock*23))
+oval(x,y,19,15,'#54365e');oval(x,y-5,17,11,'#835381');for(let i of [-1,1])oval(x+i*6,y-3,2.3,4,'#fff6da',i*.35)}
+for(let o of bits)star(o.x,o.y,o.l*12,o.c)
+if(room)for(let q of room.players)if(q.id!==room.id){g.globalAlpha=.78;bear(q.x,q.y,1,q.f,sin(clock*16),q.id);rect(q.x-54,q.y-69,108,22,'#173654',9);label(q.name.slice(0,7),q.x,q.y-53,13,'white');g.globalAlpha=1}
+if(P.mag>0){oval(P.x,P.y-20,148,148,"#ffe36718");label("磁铁 "+Math.ceil(P.mag)+"s",P.x,P.y-59,14)}
+if(P.shield||P.safe>0){oval(P.x,P.y-20,31,31,'#adffff66');g.strokeStyle='white';g.lineWidth=2;g.stroke()}
+if(P.dash>0)for(let i=1;i<=4;i++)rect(P.x-i*P.f*16,P.y-8*i,20,3,'white',2)
+bear(P.x,P.y,1,P.f,P.grace>0?sin(clock*22)*P.u/280:1,room?.id||0)
+g.restore()
+rect(18,19,480,44,'#123552e8',18);label((k+1)+'  '+names[k],35,47,17,'white','left');star(180,41,12,'#ffcb45');label(P.n,207,47,17,'white');mail(258,41,.83);label(P.m+'/3',298,47,16,'white');label(P.time.toFixed(2)+' s',408,47,18,'white')
+rect(23,72,254,7,'#24486177',4);rect(23,72,254*clamp(P.x/end,0,1),7,'#fffacb',4)
+rect(303,72,97,7,'#24486177',4);rect(303,72,97*clamp(1-P.cool/1.35,0,1),7,'#51f6e6',4);label('⚡',413,82)
+if(cam<200&&k===0&&P.time<7){rect(58,189,317,41,'#153951ce',16);label('连跳两次拿信件 · 从下方顶砖得护盾',216,215,16,'white')}
+if(state==='ready'){rect(0,0,960,540,'#102d4d66');label(Math.ceil(-room.elapsed/1000),480,300,85,'white')}
+}
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+function btn(s,a,r=false){return '<button class="'+(r?'red':'')+'" onclick="'+a+'">'+s+'</button>'}
+function page(s,h){state=s;ui.innerHTML=h;main.className=s==='run'?'play':''}
+function box(s,h){page(s,'<div class="shade"><div class="box">'+h+'</div></div>')}
+const back=btn('返回首页','home()')
+function home(){if(room){api('leave').catch(()=>{});room=null}level=0;pal=colors[0];cam=0;page('home','<div class="home"><div class="badge">✦ SKY POST ✦</div><h1><span>云朵</span>快递社</h1>'+btn('▶　开始冒险','choose()',true)+btn('⚑ 好友竞速','lobby()')+btn('★ 排行榜','rank()')+'</div><div class="top">'+btn('玩法','help()')+btn(mute?'音效关':'音效开','mute=!mute;home()')+'</div><div class="foot">A / D 移动　　 W / 空格 二段跳　　 X 冲刺　　 Esc 暂停</div>')}
+function help(){box('help','<h2>小熊猫的投递指南</h2><p>用 A / D 或 ← → 移动，按 W / ↑ / 空格跳跃，空中可再跳一次。<br>按 X 或 Shift 冲刺穿过小怪，也可以从上方踩扁它们。<br>手机横屏使用左右、闪电和跳跃按钮。</p><p>顶起问号砖获得护盾，踩红色弹板高跳。<br>每关藏了 3 封信，经过小旗标记半程，抵达红色邮筒过关。<br>U 形磁铁吸星币，蓝环弹跳，冰面打滑，星空低重力。<br>不限次数，掉落后从最近落脚的岛继续。竞速用时越短排名越高。<br>联机时不能暂停，其他玩家不会挡路。</p>'+back)}
+function choose(net=false){box('choose','<h2>'+(net?'选择竞速赛道':'选择投递路线')+'</h2><div id="tiles">'+names.map((v,i)=>{let rows=local.filter(r=>r.k===i);return btn((1+Math.floor(i/3))+'-'+(i%3+1)+'　'+v+'<small>'+(rows.length?Math.max(...rows.map(r=>r.m))+'/3 ✉ · '+(Math.min(...rows.map(r=>r.time))/1000).toFixed(2)+'s':'未投递')+'</small>',net?'k='+i+';lobby()':'start('+i+')')}).join('')+'</div><p></p>'+back)}
+function start(i){k=i;build();run();if(level)toast(["","穿过蓝环，向上弹跳！","冰面较滑，记得提前减速","低重力！注意控制落点"][level])}
+function run(){keys={};page('run','<div class="top">'+(room?btn('退出比赛','home()'):btn('Ⅱ 暂停','pauseGame()'))+'</div>')}
+function pauseGame(){if(room)return;if(state==='pause')return run();if(state==='run')box('pause','<h2>歇一会儿</h2>'+btn('继续','run()',true)+btn('重新开始','start(k)')+back)}
+function finish(){
+sound(880,.4)
+if(room){page('won','<div class="top">正在提交成绩…</div>');return}
+let time=Math.round(P.time*1000)
+local.push({k,time,n:P.n,m:P.m,name:nick})
+local.sort((a,b)=>a.time-b.time||b.n-a.n)
+local=local.filter((r,i,arr)=>arr.slice(0,i).filter(v=>v.k===r.k).length<30)
+try{localStorage.skyPostScores=JSON.stringify(local)}catch{}
+box('done','<h2>投递成功！</h2><p>'+names[k]+'　·　'+(time/1000).toFixed(2)+' 秒</p><h2>✉ '+P.m+'/3　 ★ '+P.n+'</h2>'+btn('再跑一次','start(k)')+btn(k===11?'返回选关':'下一关',k===11?'choose()':'start(k+1)',true)+btn('查看排名','rank(k)')+'<br>'+back)}
+function rows(arr){return '<div class="rows">'+(arr.map(([name,t,n],i)=>'<div><span>'+(i+1)+'　'+escapeText(name)+'</span><span>★ '+n+'　　 '+(t/1000).toFixed(2)+' s</span></div>').join('')||'<p>还没有成绩，来投递第一封信吧！</p>')+'</div>'}
+let rankID=0
+async function rank(i=k,net=false){
+let token=++rankID
+box('rank','<h2>极速投递榜</h2>'+btn('单机榜','rank('+i+')',!net)+(web?btn('联机榜','rank('+i+',true)',net):'')+'<br>'+btn('‹','rank('+((i+11)%12)+','+net+')')+'　'+(i+1)+' / 12　'+names[i]+'　'+btn('›','rank('+((i+1)%12)+','+net+')')+'<section>加载中…</section><p>按通关用时排名，同毫秒按星币数排序</p>'+back)
+try{let arr=net?(await api('rank',{k:i})).rows:local.filter(r=>r.k===i).map(r=>[r.name,r.time,r.n]);if(state==='rank'&&token===rankID)$('section').innerHTML=rows(arr)}catch{toast('无法获取榜单')}}
+async function api(a,data={}){
+let o=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,k,c:room?.c,t:room?.t,...data}),signal:AbortSignal.timeout(4500)})
+let res=await o.json();if(res.err)throw Error(res.err);return res}
+let addr='',busy=false,action='',fails=0
+function lobby(){if(!web)return box('lobby','<h2>好友竞速 · 2～4 人</h2><p>请用联机包中的「启动联机.command」启动房主服务。<br>好友连接同一 Wi-Fi，打开房主给出的网址即可加入。<br>网页版可玩全部 12 关并保存本机排行。<br><a href="https://github.com/hasakiyoy/sky-post/archive/refs/heads/main.zip">下载局域网联机包（ZIP）</a></p>'+back)
+box('lobby','<h2>好友竞速</h2><p>昵称　<input id="nick" maxlength="10" value="'+escapeText(nick)+'" onchange="nick=this.value"></p>'+btn(names[k]+'　换赛道','choose(true)')+btn('创建房间','enter(1)',true)+'<p><input id="code" maxlength="5" placeholder="输入房间码" value="'+escapeText(new URLSearchParams(location.search).get('room')||'')+'">'+btn('加入好友','enter(0)')+'</p>'+back)}
+async function enter(create){
+if(busy)return;busy=true;nick=$('#nick').value.trim()||'小飞行员';try{localStorage.skyPostNick=nick}catch{}
+let code=$('#code').value.trim().toUpperCase()
+try{let r=await api(create?'new':'join',{name:nick,c:code})
+if(state!=='lobby')return
+room=r;k=r.k;action='';fails=0;addr=location.origin;waiting()
+if(create)api('info').then(o=>{if(o.urls.length&&['localhost','127.0.0.1'].includes(location.hostname))addr=o.urls[0]}).catch(()=>{})
+}catch(e){toast(e.message)}finally{busy=false}}
+function host(){return room.players[0].id===room.id}
+function waiting(){let r=room,h='<h2>房间码　'+r.c+'</h2><p>'+names[k]+'　·　'+r.players.length+'/4 人</p><p>'+r.players.map((q,i)=>(i?'':'♛ ')+escapeText(q.name)+(q.id===r.id?'（我）':'')).join('　')+'</p><p>同一 Wi-Fi 的好友打开<br><span style="user-select:text">'+escapeText(addr)+'/?room='+r.c+'</span></p>'+btn('离开','home()')+(host()&&r.players.length>1?btn('开始竞速',"action='start'",true):' 等待'+(host()?'好友加入':'房主发令'))
+if(state!=='wait'||ui.dataset.last!==h){box('wait',h);ui.dataset.last=h}}
+function raceResult(){let arr=room.players.filter(q=>q.time).sort((a,b)=>a.time-b.time||b.n-a.n)
+let h='<h2>本场成绩　'+arr.length+'/'+room.players.length+'</h2>'+rows(arr.map(q=>[q.name,q.time,q.n]))+'<p>'+(arr.length<room.players.length?'其他玩家仍在投递，房主可提前结束本场':'全部抵达！成绩已存入联机榜')+'</p>'+btn('离开','home()')+(host()?btn('结束本场并回房间',"action='reset'",true):' 等待房主')
+if(state!=='results'||ui.dataset.last!==h){box('results',h);ui.dataset.last=h}}
+async function sync(){
+if(!room||busy)return
+busy=true;let prev=room,a=action||'sync';action=''
+try{
+let r=await api(a,{x:P?.x||90,y:P?.y||390,f:P?.f||1,n:P?.n||0,win:state==='won'})
+if(room!==prev)return
+room=r;fails=0
+if(r.elapsed===null)waiting()
+else{
+if(state==='wait'){build();page('ready','')}
+if(state==='ready'&&r.elapsed>=0)run()
+if(r.players.find(q=>q.id===r.id).time)raceResult()
+}
+}catch(e){if(room===prev&&++fails>=4){room=null;home();toast('房间连接已中断')}}finally{busy=false}}
+setInterval(sync,90)
+function press(key,on){if(on&&key==='w'&&!keys.w)keys.jump=.15;keys[key]=on}
+let controls={ArrowUp:'w',Space:'w',KeyW:'w',ArrowLeft:'a',KeyA:'a',ArrowRight:'d',KeyD:'d',KeyX:'x',ShiftLeft:'x',ShiftRight:'x'}
+onkeydown=e=>{if(e.target.tagName==='INPUT')return;unlock();if(e.code==='Escape'&&!e.repeat)pauseGame();if(controls[e.code]&&state==='run'){e.preventDefault();if(!e.repeat)press(controls[e.code],true)}}
+onkeyup=e=>press(controls[e.code],false)
+onblur=()=>{keys={};if(state==='run'&&!room)pauseGame()}
+for(let b of document.querySelectorAll('#pad b')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.k,true)};b.onlostpointercapture=()=>press(b.dataset.k,false)}
+let last=0
+function frame(now){let dt=Math.min(.06,(now-last)/1000);last=now;clock+=dt
+while(dt>0&&state==='run'){let h=Math.min(dt,1/120);step(h);dt-=h}
+if(['run','ready','won','results','pause','done'].includes(state))game();else cover()
+requestAnimationFrame(frame)}
+home();if(web&&location.search.includes('room='))lobby();requestAnimationFrame(frame)
+</script></html>
